@@ -78,7 +78,7 @@ variable "dmarc_policy" {
 }
 
 variable "dmarc_report_address" {
-  description = "Where receivers send DMARC aggregate reports. A public, routed address on the domain, never a personal mailbox."
+  description = "Where receivers send DMARC aggregate reports. Cloudflare DMARC Management's address for this zone, so reports show in the dashboard instead of a mailbox. Never a personal mailbox."
   type        = string
-  default     = "contact@opsbydefault.com"
+  default     = "1ab0668b605a4d2ebb9627f53f40e722@dmarc-reports.cloudflare.net"
 }
