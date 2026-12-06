@@ -48,6 +48,18 @@ iac/
 - To apply: Actions > Terraform > Run workflow on `main` with *apply* ticked,
   then approve the `production` environment.
 
+## Site deploy without a stored token
+
+The site workflow signs in to Azure with OIDC as `gh-opsbydefault-site-deploy` and reads
+the Static Web Apps deployment token at run time. That identity can only read the
+Static Web App and list its secrets. After this works, reset the old token so the copy
+in GitHub is useless, and delete the secret:
+
+```sh
+az staticwebapp secrets reset-api-key -n swa-opsbydefault -g rg-opsbydefault
+gh secret delete AZURE_STATIC_WEB_APPS_API_TOKEN_ORANGE_MEADOW_066A3BB0F -R opsbydefault/opsbydefault-site
+```
+
 ## Security choices
 
 - No long-lived Azure credentials: GitHub Actions signs in with OIDC.

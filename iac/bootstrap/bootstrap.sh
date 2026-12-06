@@ -110,6 +110,16 @@ else
 fi
 assign "$PLAN_APP" "$ROLE_NAME" "$SITE_RG_ID"
 
+echo "==> Site deploy identity"
+# The Static Web Apps deploy action needs the deployment token. Instead of storing it
+# in GitHub, the workflow signs in with OIDC and reads it at run time.
+DEPLOY_APP="$(make_app gh-opsbydefault-site-deploy)"
+fed "$DEPLOY_APP" github-pr "repo:${REPO}:pull_request"
+fed "$DEPLOY_APP" github-main "repo:${REPO}:ref:refs/heads/main"
+fed "$DEPLOY_APP" github-pr-ids "repo:${REPO_IDS}:pull_request"
+fed "$DEPLOY_APP" github-main-ids "repo:${REPO_IDS}:ref:refs/heads/main"
+assign "$DEPLOY_APP" "$ROLE_NAME" "$SITE_RG_ID"
+
 echo "==> Apply identity"
 APPLY_APP="$(make_app gh-opsbydefault-terraform-apply)"
 fed "$APPLY_APP" github-env-production "repo:${REPO}:environment:production"
@@ -125,6 +135,7 @@ Done. Add these as GitHub repository variables (Settings > Secrets and variables
   AZURE_SUBSCRIPTION_ID  = ${SUB_ID}
   AZURE_CLIENT_ID_PLAN   = ${PLAN_APP}
   AZURE_CLIENT_ID_APPLY  = ${APPLY_APP}
+  AZURE_CLIENT_ID_DEPLOY = ${DEPLOY_APP}
   TF_STATE_RG            = ${STATE_RG}
   TF_STATE_SA            = ${STATE_SA}
 
