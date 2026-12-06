@@ -2,7 +2,7 @@
 
 Terraform for what already runs the site: the Azure resource group, the Static Web App
 and its custom domains, and the Cloudflare DNS records that point at it.
-Nothing is recreated: `imports.tf` adopts the live resources into state.
+The live resources were imported into state on 2026-12-06; nothing was recreated.
 
 ```
 iac/
@@ -34,7 +34,7 @@ iac/
    ```
    The plan must say **only "to import"** and no change or destroy. If it shows a change,
    adjust the variable (for example `dns_proxied`) until the code matches what is live.
-   Then `terraform apply`, and delete `imports.tf` in a follow-up PR.
+   Then `terraform apply`. (Done on 2026-12-06: 6 imported, 0 destroyed. `imports.tf` was removed afterwards.)
 4. **GitHub.** Add the repository variables printed by `bootstrap.sh`, plus
    `TF_RESOURCE_GROUP_NAME`, `TF_RESOURCE_GROUP_LOCATION`, `TF_LOCATION`, `TF_STATIC_WEB_APP_NAME`, `TF_CLOUDFLARE_ZONE_ID`,
    `TF_APEX_RECORD_ID`, `TF_WWW_RECORD_ID` and `TF_DNS_PROXIED`.
