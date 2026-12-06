@@ -87,9 +87,19 @@ jobs:
             --query properties.apiKey -o tsv)"
           echo "::add-mask::${token}"
           echo "SWA_DEPLOYMENT_TOKEN=${token}" >> "$GITHUB_ENV"
+      # Like upload, close finds the site only with both tokens; without the
+      # GitHub id token it fails with "No matching static site found".
+      - name: Get Id Token
+        uses: actions/github-script@v9
+        id: idtoken
+        with:
+           script: |
+               return await core.getIDToken()
+           result-encoding: string
       - name: Close Pull Request
         id: closepullrequest
         uses: Azure/static-web-apps-deploy@v1
         with:
           azure_static_web_apps_api_token: ${{ env.SWA_DEPLOYMENT_TOKEN }}
           action: "close"
+          github_id_token: ${{ steps.idtoken.outputs.result }}
