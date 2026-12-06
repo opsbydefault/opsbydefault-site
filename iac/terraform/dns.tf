@@ -33,3 +33,14 @@ resource "cloudflare_dns_record" "dmarc" {
   ttl     = 1
   comment = "DMARC policy (managed by Terraform)"
 }
+
+# Google Search Console domain verification. Public by design; removing it
+# un-verifies the domain in Search Console.
+resource "cloudflare_dns_record" "google_site_verification" {
+  zone_id = var.cloudflare_zone_id
+  name    = var.domain
+  type    = "TXT"
+  content = "\"google-site-verification=WVzegxeQvdDK1cHkAkB8H8Do7xdFj6I-HMZDptl9qnc\""
+  ttl     = 1
+  comment = "Google Search Console verification (managed by Terraform)"
+}
