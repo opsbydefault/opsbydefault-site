@@ -9,6 +9,7 @@ Personal site and working lab of Andi Isufati.
 - **Hosting:** Azure Static Web Apps (Free plan)
 - **DNS & domain:** Cloudflare
 - **CI/CD:** GitHub Actions
+- **IaC:** Terraform, with GitHub OIDC to Azure (see `iac/README.md`)
 - **Content:** plain HTML + CSS. No JavaScript, no cookies, no trackers, no third-party requests.
 
 ## Structure
@@ -22,6 +23,7 @@ Personal site and working lab of Andi Isufati.
 /infra/             IT Infrastructure          (future: infra.opsbydefault.com)
 /assets/            Stylesheet and favicon
 staticwebapp.config.json   Security headers and 404 handling
+iac/                Terraform for Azure and Cloudflare (see iac/README.md)
 ```
 
 ## Security headers
