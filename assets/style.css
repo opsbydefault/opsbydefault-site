@@ -189,3 +189,34 @@ h2 {
   .card { transition: none; }
   .card:hover { transform: none; }
 }
+
+/* Services */
+.services { display: grid; gap: 1rem; margin: 2rem 0 1rem; }
+.service {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 1.4rem 1.5rem 1.1rem;
+}
+.service .tag {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--accent);
+  margin: 0 0 0.4rem;
+}
+.service h2 { margin: 0 0 0.4rem; font-size: 1.2rem; }
+.service p { margin: 0 0 0.6rem; color: var(--ink-soft); }
+.service ul { margin: 0; padding-left: 1.2rem; }
+.service li { margin: 0.2rem 0; }
+
+.steps { padding-left: 1.4rem; }
+.steps li { margin: 0.5rem 0; }
+
+.contact {
+  background: var(--accent-soft);
+  border-radius: 10px;
+  padding: 0.5rem 1.5rem 1.2rem;
+  margin-top: 2.5rem;
+}
+.contact h2 { margin-top: 1rem; }
+.contact .note { font-size: 0.9rem; color: var(--ink-soft); }
