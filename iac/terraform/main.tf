@@ -1,13 +1,13 @@
 resource "azurerm_resource_group" "site" {
   name     = var.resource_group_name
-  location = var.location
-  tags     = var.tags
+  location = var.resource_group_location
+  tags     = var.resource_group_tags
 }
 
 resource "azurerm_static_web_app" "site" {
   name                = var.static_web_app_name
   resource_group_name = azurerm_resource_group.site.name
-  location            = azurerm_resource_group.site.location
+  location            = var.location
   sku_tier            = "Free"
   sku_size            = "Free"
   tags                = var.tags

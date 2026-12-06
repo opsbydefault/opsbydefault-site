@@ -36,7 +36,7 @@ iac/
    adjust the variable (for example `dns_proxied`) until the code matches what is live.
    Then `terraform apply`, and delete `imports.tf` in a follow-up PR.
 4. **GitHub.** Add the repository variables printed by `bootstrap.sh`, plus
-   `TF_RESOURCE_GROUP_NAME`, `TF_LOCATION`, `TF_STATIC_WEB_APP_NAME`, `TF_CLOUDFLARE_ZONE_ID`,
+   `TF_RESOURCE_GROUP_NAME`, `TF_RESOURCE_GROUP_LOCATION`, `TF_LOCATION`, `TF_STATIC_WEB_APP_NAME`, `TF_CLOUDFLARE_ZONE_ID`,
    `TF_APEX_RECORD_ID`, `TF_WWW_RECORD_ID` and `TF_DNS_PROXIED`.
    Add two secrets: `CLOUDFLARE_API_TOKEN_READ` (DNS Read) and, in a `production`
    environment with you as required reviewer, `CLOUDFLARE_API_TOKEN_EDIT` (DNS Edit).

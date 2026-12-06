@@ -8,8 +8,13 @@ variable "resource_group_name" {
   type        = string
 }
 
+variable "resource_group_location" {
+  description = "Azure region of the existing resource group, e.g. swedencentral."
+  type        = string
+}
+
 variable "location" {
-  description = "Azure region of the existing resource group and Static Web App, e.g. westeurope."
+  description = "Azure region of the existing Static Web App, e.g. eastus2."
   type        = string
 }
 
@@ -47,10 +52,16 @@ variable "dns_proxied" {
 }
 
 variable "tags" {
-  description = "Tags applied to Azure resources."
+  description = "Tags on the Static Web App. Defaults match what is live, so the import changes nothing."
   type        = map(string)
   default = {
-    project    = "opsbydefault"
-    managed_by = "terraform"
+    env     = "prod"
+    project = "opsbydefault"
   }
+}
+
+variable "resource_group_tags" {
+  description = "Tags on the resource group. Empty, as it is today."
+  type        = map(string)
+  default     = {}
 }

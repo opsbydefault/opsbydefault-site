@@ -34,6 +34,7 @@ env:
   ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
   TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
   TF_VAR_resource_group_name: ${{ vars.TF_RESOURCE_GROUP_NAME }}
+  TF_VAR_resource_group_location: ${{ vars.TF_RESOURCE_GROUP_LOCATION }}
   TF_VAR_location: ${{ vars.TF_LOCATION }}
   TF_VAR_static_web_app_name: ${{ vars.TF_STATIC_WEB_APP_NAME }}
   TF_VAR_cloudflare_zone_id: ${{ vars.TF_CLOUDFLARE_ZONE_ID }}
