@@ -65,3 +65,20 @@ variable "resource_group_tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "dmarc_policy" {
+  description = "DMARC policy: none (monitor only), quarantine or reject."
+  type        = string
+  default     = "none"
+
+  validation {
+    condition     = contains(["none", "quarantine", "reject"], var.dmarc_policy)
+    error_message = "dmarc_policy must be none, quarantine or reject."
+  }
+}
+
+variable "dmarc_report_address" {
+  description = "Where receivers send DMARC aggregate reports. A public, routed address on the domain, never a personal mailbox."
+  type        = string
+  default     = "contact@opsbydefault.com"
+}

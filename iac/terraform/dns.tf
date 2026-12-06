@@ -20,3 +20,16 @@ resource "cloudflare_dns_record" "www" {
   proxied = var.dns_proxied
   comment = "Azure Static Web App (managed by Terraform)"
 }
+
+# DMARC: tells receiving mail servers what to do with mail that claims to come
+# from this domain but fails SPF/DKIM checks. The domain only receives mail
+# (Cloudflare Email Routing), so start with p=none to collect reports, then
+# tighten to quarantine/reject once the reports look clean.
+resource "cloudflare_dns_record" "dmarc" {
+  zone_id = var.cloudflare_zone_id
+  name    = "_dmarc.${var.domain}"
+  type    = "TXT"
+  content = "\"v=DMARC1; p=${var.dmarc_policy}; rua=mailto:${var.dmarc_report_address}; adkim=s; aspf=s\""
+  ttl     = 1
+  comment = "DMARC policy (managed by Terraform)"
+}
