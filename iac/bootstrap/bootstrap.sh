@@ -90,15 +90,22 @@ fed "$PLAN_APP" github-main-ids "repo:${REPO_IDS}:ref:refs/heads/main"
 assign "$PLAN_APP" "Reader" "$SITE_RG_ID"
 assign "$PLAN_APP" "Storage Blob Data Contributor" "$SA_ID" # state lock needs a blob lease
 
-# Reader cannot call listSecrets, which the provider uses to read the Static Web App.
+# Reader cannot call the list* actions the provider uses to read the Static Web App.
 ROLE_NAME="Static Web App Secrets Reader (opsbydefault)"
-if ! az role definition list --name "$ROLE_NAME" --query '[0].id' -o tsv | grep -q .; then
-  az role definition create -o none --role-definition "{
-    \"Name\": \"${ROLE_NAME}\",
-    \"Description\": \"Lets terraform plan read Static Web App properties.\",
-    \"Actions\": [\"Microsoft.Web/staticSites/listSecrets/action\", \"Microsoft.Web/staticSites/read\"],
-    \"AssignableScopes\": [\"${SITE_RG_ID}\"]
-  }"
+ROLE_JSON="{
+  \"Name\": \"${ROLE_NAME}\",
+  \"Description\": \"Lets terraform plan read Static Web App properties.\",
+  \"Actions\": [
+    \"Microsoft.Web/staticSites/read\",
+    \"Microsoft.Web/staticSites/listSecrets/action\",
+    \"Microsoft.Web/staticSites/listAppSettings/action\"
+  ],
+  \"AssignableScopes\": [\"${SITE_RG_ID}\"]
+}"
+if az role definition list --name "$ROLE_NAME" --query '[0].id' -o tsv | grep -q .; then
+  az role definition update -o none --role-definition "$ROLE_JSON"
+else
+  az role definition create -o none --role-definition "$ROLE_JSON"
   sleep 20
 fi
 assign "$PLAN_APP" "$ROLE_NAME" "$SITE_RG_ID"
