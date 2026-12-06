@@ -16,9 +16,17 @@ STATE_SA="${STATE_SA:-stopsbydefaulttfstate}" # globally unique, 3-24 lowercase 
 
 # GitHub can put immutable IDs in the OIDC subject (repo:owner@<id>/repo@<id>:...),
 # so federated credentials are created for both the name and the ID form.
-GH_JSON="$(curl -fsS "https://api.github.com/repos/${REPO}")"
-OWNER_ID="$(echo "$GH_JSON" | jq -r .owner.id)"
-REPO_ID="$(echo "$GH_JSON" | jq -r .id)"
+# Pass OWNER_ID and REPO_ID to skip the lookup. Otherwise use gh (authenticated),
+# falling back to the public API, which rate-limits shared IPs such as Cloud Shell.
+if [ -z "${OWNER_ID:-}" ] || [ -z "${REPO_ID:-}" ]; then
+  if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
+    GH_JSON="$(gh api "repos/${REPO}")"
+  else
+    GH_JSON="$(curl -fsS "https://api.github.com/repos/${REPO}")"
+  fi
+  OWNER_ID="$(echo "$GH_JSON" | jq -r .owner.id)"
+  REPO_ID="$(echo "$GH_JSON" | jq -r .id)"
+fi
 REPO_IDS="${REPO%%/*}@${OWNER_ID}/${REPO##*/}@${REPO_ID}"
 
 SUB_ID="$(az account show --query id -o tsv)"
