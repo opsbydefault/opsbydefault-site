@@ -1,0 +1,5 @@
+# Copy to backend.hcl (git-ignored). Created by iac/bootstrap/bootstrap.sh.
+resource_group_name  = "rg-opsbydefault-tfstate"
+storage_account_name = "stopsbydefaulttfstate"
+container_name       = "tfstate"
+key                  = "site.tfstate"

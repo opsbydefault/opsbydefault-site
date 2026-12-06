@@ -1,5 +1,11 @@
 {
   "trailingSlash": "auto",
+  "routes": [
+    {
+      "route": "/iac*",
+      "statusCode": 404
+    }
+  ],
   "responseOverrides": {
     "404": {
       "rewrite": "/404.html"

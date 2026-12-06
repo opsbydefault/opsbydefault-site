@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars (git-ignored) and fill in. iac/bootstrap/find-ids.sh prints these values.
+subscription_id     = "00000000-0000-0000-0000-000000000000"
+resource_group_name = "rg-opsbydefault"
+location            = "westeurope"
+static_web_app_name = "opsbydefault-site"
+cloudflare_zone_id  = "0123456789abcdef0123456789abcdef"
+apex_record_id      = "0123456789abcdef0123456789abcdef"
+www_record_id       = ""
+dns_proxied         = false

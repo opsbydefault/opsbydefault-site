@@ -1,0 +1,30 @@
+resource "azurerm_resource_group" "site" {
+  name     = var.resource_group_name
+  location = var.location
+  tags     = var.tags
+}
+
+resource "azurerm_static_web_app" "site" {
+  name                = var.static_web_app_name
+  resource_group_name = azurerm_resource_group.site.name
+  location            = azurerm_resource_group.site.location
+  sku_tier            = "Free"
+  sku_size            = "Free"
+  tags                = var.tags
+
+  # The GitHub link and deployment token are managed by the portal/workflow, not here.
+  lifecycle {
+    ignore_changes = [repository_url, repository_branch, repository_token]
+  }
+}
+
+resource "azurerm_static_web_app_custom_domain" "apex" {
+  static_web_app_id = azurerm_static_web_app.site.id
+  domain_name       = var.domain
+  validation_type   = "dns-txt-token"
+
+  # Azure does not return the validation type after import.
+  lifecycle {
+    ignore_changes = [validation_type]
+  }
+}
