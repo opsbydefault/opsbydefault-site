@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deploying to Azure Static Web Apps without stored secrets | OpsByDefault</title>
+  <meta name="description" content="How this site deploys to Azure Static Web Apps from GitHub Actions with OIDC, without a long-lived deployment token in GitHub, and what broke on the way.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="https://opsbydefault.com/dev/swa-deploy-without-stored-secrets/">
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/">ops<span>by</span>default</a>
+      <nav aria-label="Main">
+        <ul class="nav">
+        <li><a href="/">home</a></li>
+        <li><a href="/privacy/">privacy</a></li>
+        <li><a href="/security/">security</a></li>
+        <li><a href="/ai/">ai</a></li>
+        <li><a href="/dev/" aria-current="page">dev</a></li>
+        <li><a href="/infra/">infra</a></li>
+        <li><a href="/services/">services</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article class="page article">
+      <p class="eyebrow"><a href="/dev/">dev</a> &middot; lab journal &middot; <time datetime="2026-12-06">6 December 2026</time></p>
+      <h1>Deploying to Azure Static Web Apps without stored secrets</h1>
+      <p class="lead">The default Static Web Apps workflow keeps a deployment token in GitHub forever. This site now signs in to Azure with OIDC on every run and reads the token only for the minutes the job needs it. Here is how, and the three things that broke on the way.</p>
+
+      <h2>The starting point</h2>
+      <p>When you connect a Static Web App to a GitHub repository, Azure adds a workflow and a repository secret called <code>AZURE_STATIC_WEB_APPS_API_TOKEN_…</code>. That token can deploy to the site. It never expires, nobody rotates it, and anyone who can edit a workflow on a branch that has access to it can read it.</p>
+      <p>For a personal site that sounds harmless, but it is exactly the pattern I tell clients to remove: a long-lived credential sitting in CI with no owner and no expiry.</p>
+
+      <h2>The idea</h2>
+      <p>GitHub Actions can issue a short-lived <strong>OIDC token</strong> for each run. It says, signed by GitHub: <em>this is a run of repository X, for event Y, on branch Z</em>. Microsoft Entra ID can trust that token through a <strong>federated credential</strong> on an app registration, so the workflow can sign in to Azure with no secret at all.</p>
+      <p>Once signed in, the job asks Azure for the deployment token, masks it in the log and hands it to the deploy step. The token still exists in Azure, but it no longer lives in GitHub.</p>
+      <ol>
+        <li>An Entra app registration for deployments only, with federated credentials for <code>main</code> and for pull requests of this one repository.</li>
+        <li>A small custom role on the Static Web App that can read it and list its secrets, and nothing else. No Contributor.</li>
+        <li>In the workflow: <code>permissions: id-token: write</code>, <code>azure/login</code> with the client ID, then one CLI call.</li>
+      </ol>
+<pre><code>- name: Azure login (OIDC)
+  uses: azure/login@v2
+  with:
+    client-id: ${{ vars.AZURE_CLIENT_ID_DEPLOY }}
+    tenant-id: ${{ vars.AZURE_TENANT_ID }}
+    subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+- name: Get deployment token
+  run: |
+    token="$(az staticwebapp secrets list \
+      --name "$SWA_NAME" --resource-group "$RG" \
+      --query properties.apiKey -o tsv)"
+    echo "::add-mask::${token}"
+    echo "SWA_DEPLOYMENT_TOKEN=${token}" &gt;&gt; "$GITHUB_ENV"</code></pre>
+      <p>The client, tenant and subscription IDs are stored as plain Actions <em>variables</em>, not secrets, because they are identifiers, not credentials. After the switch I reset the old token in Azure and deleted the repository secret, so the copy that used to sit in GitHub no longer works.</p>
+
+      <h2>What broke</h2>
+      <h3>1. The subject did not match</h3>
+      <p>The first login failed with <code>AADSTS700213: No matching federated identity record found</code>. The federated credential expected a subject like <code>repo:owner/repo:ref:refs/heads/main</code>, but this repository's tokens use the newer, immutable form that includes numeric IDs: <code>repo:owner@&lt;owner-id&gt;/repo@&lt;repo-id&gt;:…</code>. It protects against someone re-creating a deleted repository with the same name. The fix was to add credentials with the ID form. If you see this error, decode the token's <code>sub</code> claim and copy it exactly.</p>
+
+      <h3>2. The deploy action wants both tokens</h3>
+      <p>The generated workflow also passes <code>github_id_token</code> to the deploy action. It looked redundant, so I removed it, and the deploy failed with "api key invalid". I put it back and removed the deployment token instead, and the deploy failed with "deployment_token was not provided". Today the action needs both. I left a comment in the workflow so nobody, including me, "cleans it up" again.</p>
+
+      <h3>3. Pull request previews piled up</h3>
+      <p>Each pull request gets its own preview environment, and a separate "close" job deletes it when the PR closes. That job also needs the deployment token, and I had only given it to the deploy job. For a few hours every closed PR left its preview behind, until the Free plan's limit of three was full and new PR builds failed with <em>"maximum number of staging environments"</em>. The live site was never affected. The fix was the same login and token steps in the close job, plus deleting the old previews once by hand.</p>
+
+      <h2>Takeaways</h2>
+      <ul>
+        <li>OIDC removes the stored credential, not the need for least privilege. Give the identity a custom role with only the actions the job uses.</li>
+        <li>Federated credentials are matched exactly. Read the real <code>sub</code> claim instead of guessing it.</li>
+        <li>When you change how a workflow gets its credentials, check <em>every</em> job that uses them, including the ones that only run on cleanup.</li>
+        <li>A workflow that "succeeds" is not proof. Read what each job actually did.</li>
+      </ul>
+      <p>Everything described here is in this site's public repository: the workflows, the Terraform for the site and its DNS, and the bootstrap script that creates the identities, federated credentials and custom role.</p>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>&copy; 2026 Andi Isufati &middot; opsbydefault.com &middot; <a href="mailto:contact@opsbydefault.com">contact@opsbydefault.com</a></p>
+      <p>No cookies, no trackers, no third-party requests. Privacy by default.</p>
+    </div>
+  </footer>
+</body>
+</html>
