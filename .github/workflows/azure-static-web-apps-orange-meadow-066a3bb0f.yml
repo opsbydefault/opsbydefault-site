@@ -22,8 +22,6 @@ jobs:
         with:
           submodules: true
           lfs: false
-      # The Static Web App authorizes deploys with GitHub's OIDC id token,
-      # so no deployment token is needed or stored.
       - name: Install OIDC Client from Core Package
         run: npm install @actions/core@1.6.0 @actions/http-client
       - name: Get Id Token
@@ -34,10 +32,27 @@ jobs:
                const coredemo = require('@actions/core')
                return await coredemo.getIDToken()
            result-encoding: string
+      # Sign in with OIDC and read the deployment token at run time,
+      # so no long-lived token is stored in GitHub.
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_DEPLOY }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Get deployment token
+        run: |
+          token="$(az staticwebapp secrets list \
+            --name "${{ vars.TF_STATIC_WEB_APP_NAME }}" \
+            --resource-group "${{ vars.TF_RESOURCE_GROUP_NAME }}" \
+            --query properties.apiKey -o tsv)"
+          echo "::add-mask::${token}"
+          echo "SWA_DEPLOYMENT_TOKEN=${token}" >> "$GITHUB_ENV"
       - name: Build And Deploy
         id: builddeploy
         uses: Azure/static-web-apps-deploy@v1
         with:
+          azure_static_web_apps_api_token: ${{ env.SWA_DEPLOYMENT_TOKEN }}
           action: "upload"
           ###### Repository/Build Configurations - These values can be configured to match your app requirements. ######
           # For more information regarding Static Web App workflow configurations, please visit: https://aka.ms/swaworkflowconfig
