@@ -18,6 +18,11 @@ SUB_ID="$(az account show --query id -o tsv)"
 TENANT_ID="$(az account show --query tenantId -o tsv)"
 SITE_RG_ID="/subscriptions/${SUB_ID}/resourceGroups/${SITE_RG}"
 
+# A new subscription may not have the Storage provider registered yet;
+# Azure then answers SubscriptionNotFound instead of a clear error.
+echo "==> Registering resource provider Microsoft.Storage"
+az provider register --namespace Microsoft.Storage --wait -o none
+
 echo "==> State storage: ${STATE_RG}/${STATE_SA}"
 az group create -n "$STATE_RG" -l "$LOCATION" --tags project=opsbydefault purpose=tfstate -o none
 az storage account create -n "$STATE_SA" -g "$STATE_RG" -l "$LOCATION" \
