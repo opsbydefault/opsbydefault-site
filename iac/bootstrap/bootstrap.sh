@@ -14,6 +14,13 @@ LOCATION="${LOCATION:-westeurope}"
 STATE_RG="${STATE_RG:-rg-opsbydefault-tfstate}"
 STATE_SA="${STATE_SA:-stopsbydefaulttfstate}" # globally unique, 3-24 lowercase letters/digits
 
+# GitHub can put immutable IDs in the OIDC subject (repo:owner@<id>/repo@<id>:...),
+# so federated credentials are created for both the name and the ID form.
+GH_JSON="$(curl -fsS "https://api.github.com/repos/${REPO}")"
+OWNER_ID="$(echo "$GH_JSON" | jq -r .owner.id)"
+REPO_ID="$(echo "$GH_JSON" | jq -r .id)"
+REPO_IDS="${REPO%%/*}@${OWNER_ID}/${REPO##*/}@${REPO_ID}"
+
 SUB_ID="$(az account show --query id -o tsv)"
 TENANT_ID="$(az account show --query tenantId -o tsv)"
 SITE_RG_ID="/subscriptions/${SUB_ID}/resourceGroups/${SITE_RG}"
@@ -70,6 +77,8 @@ echo "==> Plan identity"
 PLAN_APP="$(make_app gh-opsbydefault-terraform-plan)"
 fed "$PLAN_APP" github-pr "repo:${REPO}:pull_request"
 fed "$PLAN_APP" github-main "repo:${REPO}:ref:refs/heads/main"
+fed "$PLAN_APP" github-pr-ids "repo:${REPO_IDS}:pull_request"
+fed "$PLAN_APP" github-main-ids "repo:${REPO_IDS}:ref:refs/heads/main"
 assign "$PLAN_APP" "Reader" "$SITE_RG_ID"
 assign "$PLAN_APP" "Storage Blob Data Contributor" "$SA_ID" # state lock needs a blob lease
 
@@ -89,6 +98,7 @@ assign "$PLAN_APP" "$ROLE_NAME" "$SITE_RG_ID"
 echo "==> Apply identity"
 APPLY_APP="$(make_app gh-opsbydefault-terraform-apply)"
 fed "$APPLY_APP" github-env-production "repo:${REPO}:environment:production"
+fed "$APPLY_APP" github-env-production-ids "repo:${REPO_IDS}:environment:production"
 assign "$APPLY_APP" "Contributor" "$SITE_RG_ID"
 assign "$APPLY_APP" "Storage Blob Data Contributor" "$SA_ID"
 
