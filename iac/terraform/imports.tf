@@ -31,3 +31,9 @@ import {
   to       = cloudflare_dns_record.www[each.key]
   id       = "${var.cloudflare_zone_id}/${each.value}"
 }
+
+import {
+  for_each = var.www_record_id == "" ? {} : { www = var.www_record_id }
+  to       = azurerm_static_web_app_custom_domain.www[each.key]
+  id       = "${local.swa_id}/customDomains/www.${var.domain}"
+}

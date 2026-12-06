@@ -28,3 +28,17 @@ resource "azurerm_static_web_app_custom_domain" "apex" {
     ignore_changes = [validation_type]
   }
 }
+
+resource "azurerm_static_web_app_custom_domain" "www" {
+  for_each = var.www_record_id == "" ? {} : { www = var.www_record_id }
+
+  static_web_app_id = azurerm_static_web_app.site.id
+  domain_name       = "www.${var.domain}"
+  validation_type   = "cname-delegation"
+
+  lifecycle {
+    ignore_changes = [validation_type]
+  }
+
+  depends_on = [cloudflare_dns_record.www]
+}

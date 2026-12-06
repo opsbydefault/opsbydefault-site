@@ -1,7 +1,7 @@
 # Infrastructure as code
 
 Terraform for what already runs the site: the Azure resource group, the Static Web App
-and its custom domain, and the Cloudflare DNS records that point at it.
+and its custom domains, and the Cloudflare DNS records that point at it.
 Nothing is recreated: `imports.tf` adopts the live resources into state.
 
 ```
