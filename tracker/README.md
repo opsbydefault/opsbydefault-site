@@ -62,3 +62,13 @@ cd tracker && python3 -m unittest -v
 The site deploy workflow runs every day at 05:17 UTC and can be started by hand
 (Actions > Azure Static Web Apps CI/CD > Run workflow). GitHub pauses scheduled
 workflows after 60 days without activity in the repository.
+
+## History
+
+Every daily run on `main` also writes `kev-YYYY-MM-DD.jsonl` (one CVE per line:
+CVSS, EPSS, exploit status, ransomware, zero-day) and commits it to the `data`
+branch under `history/`. Files older than 12 months are deleted on the same run, so
+the branch holds about a year. Git keeps the record of every change, no database is
+needed, and `sql/schema.sql` shows how to load the files into PostgreSQL later.
+
+Run it yourself with `-e KEV_SNAPSHOT_DIR=/history -v "$PWD/history:/history"`.

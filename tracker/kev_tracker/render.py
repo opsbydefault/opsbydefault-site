@@ -334,3 +334,44 @@ def write_all(r: Report, out_dir: Path) -> list[Path]:
         tmp.replace(path)  # never leave a half-written file behind
         written.append(path)
     return written
+
+
+def snapshot_rows(r: Report) -> list[dict]:
+    """One flat row per CVE: the fields that change over time, for the daily history.
+
+    Flat keys (no nesting) so each line loads straight into a PostgreSQL table
+    (see tracker/sql/schema.sql) or any other tool that reads JSON Lines.
+    """
+    rows = []
+    for e in r.entries:
+        rows.append(
+            {
+                "snapshot_date": r.today,
+                "cve": e.cve,
+                "vendor": e.vendor,
+                "product": e.product,
+                "date_added": e.added,
+                "due_date": e.due or None,
+                "published": e.published,
+                "cvss_score": e.cvss["score"] if e.cvss else None,
+                "cvss_severity": e.severity if e.cvss else None,
+                "cvss_version": e.cvss["version"] if e.cvss else None,
+                "epss": e.epss["epss"] if e.epss else None,
+                "epss_percentile": e.epss["percentile"] if e.epss else None,
+                "exploit": e.exploit,
+                "ransomware": e.ransomware,
+                "zero_day": e.zero_day,
+            }
+        )
+    return rows
+
+
+def write_snapshot(r: Report, out_dir: Path) -> Path:
+    """Write history/kev-YYYY-MM-DD.jsonl: one JSON object per line, sorted by CVE."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    rows = sorted(snapshot_rows(r), key=lambda row: row["cve"])
+    path = out_dir / f"kev-{r.today}.jsonl"
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text("".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rows), encoding="utf-8")
+    tmp.replace(path)
+    return path

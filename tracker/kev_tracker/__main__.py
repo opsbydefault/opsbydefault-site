@@ -8,6 +8,7 @@ Environment variables (all optional):
   KEV_CONFIG       path to the TOML settings (default: config.toml next to the package)
   KEV_SOURCE_FILE  read the KEV catalog from a local JSON file instead of downloading it
   KEV_SKIP_ENRICH  set to 1 to skip NVD, EPSS and Exploit-DB (useful offline)
+  KEV_SNAPSHOT_DIR also write the daily history file kev-YYYY-MM-DD.jsonl there
   KEV_TODAY        override today's date (YYYY-MM-DD), for tests
 """
 
@@ -24,7 +25,7 @@ from pathlib import Path
 
 from .build import CVE_RE, build
 from .fetch import fetch_epss, fetch_exploitdb, fetch_kev, fetch_nvd
-from .render import write_all
+from .render import write_all, write_snapshot
 
 log = logging.getLogger("kev_tracker")
 DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "config.toml"
@@ -66,6 +67,9 @@ def main(argv: list[str] | None = None) -> int:
     report = build(raw, cfg, today, generated, nvd, epss, exploitdb)
     for path in write_all(report, args.out):
         log.info("wrote %s", path)
+    snapshot_dir = os.environ.get("KEV_SNAPSHOT_DIR")
+    if snapshot_dir:
+        log.info("wrote %s", write_snapshot(report, Path(snapshot_dir)))
     log.info("%d entries in %d days, %d in the last %d days", len(report.entries), window, len(report.recent), report.recent_days)
     return 0
 

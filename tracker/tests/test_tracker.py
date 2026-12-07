@@ -8,7 +8,7 @@ from unittest import mock
 
 from kev_tracker import fetch
 from kev_tracker.build import age_bucket, build, is_zero_day, matches, parse
-from kev_tracker.render import render_atom, render_html, render_json, write_all
+from kev_tracker.render import render_atom, render_html, render_json, write_all, write_snapshot
 
 FIXTURES = Path(__file__).parent / "fixtures"
 KEV = json.loads((FIXTURES / "kev_sample.json").read_text())
@@ -179,6 +179,18 @@ class RenderTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             names = sorted(p.name for p in write_all(report(), Path(tmp) / "kev"))
         self.assertEqual(names, ["feed.xml", "index.html", "kev.json"])
+
+    def test_snapshot_jsonl(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_snapshot(full(), Path(tmp))
+            self.assertEqual(path.name, "kev-2026-12-07.jsonl")
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+        self.assertEqual([r["cve"] for r in rows], ["CVE-2026-1111", "CVE-2026-2222", "CVE-2026-3333"])
+        first = rows[0]
+        self.assertEqual(first["snapshot_date"], "2026-12-07")
+        self.assertEqual(first["cvss_score"], 9.8)
+        self.assertEqual(first["epss"], 0.94)
+        self.assertTrue(all(not isinstance(v, (dict, list)) for r in rows for v in r.values()))
 
 
 if __name__ == "__main__":
