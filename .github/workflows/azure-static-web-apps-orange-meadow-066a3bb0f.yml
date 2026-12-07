@@ -69,7 +69,7 @@ jobs:
       # Sign in with OIDC and read the deployment token at run time,
       # so no long-lived token is stored in GitHub.
       - name: Azure login (OIDC)
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID_DEPLOY }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -160,7 +160,7 @@ jobs:
       # deployment token too, otherwise previews pile up until the Free plan's
       # limit of 3 is reached and new PR builds fail.
       - name: Azure login (OIDC)
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID_DEPLOY }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
