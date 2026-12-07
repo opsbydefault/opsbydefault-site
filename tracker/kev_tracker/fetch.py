@@ -38,13 +38,29 @@ NVD_MAX_DAYS = 120  # NVD's limit for one kevStartDate/kevEndDate query
 CVE_IN_TEXT = re.compile(r"CVE-\d{4}-\d{4,}")
 
 
-def _get(url: str, headers: dict[str, str] | None = None) -> bytes:
+RETRY_WAITS = (10, 30)  # seconds to wait before the 2nd and 3rd attempt
+
+
+def _get_once(url: str, headers: dict[str, str] | None = None) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
     with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:  # noqa: S310 (fixed https URLs)
         body = resp.read(MAX_BYTES + 1)
     if len(body) > MAX_BYTES:
         raise ValueError(f"response from {url} is larger than {MAX_BYTES} bytes")
     return body
+
+
+def _get(url: str, headers: dict[str, str] | None = None) -> bytes:
+    """GET with retries: public APIs such as the NVD are often slow or rate-limited."""
+    for attempt, wait in enumerate((*RETRY_WAITS, None), start=1):
+        try:
+            return _get_once(url, headers)
+        except (OSError, ValueError) as exc:  # URLError, HTTPError and timeouts are OSErrors
+            if wait is None:
+                raise
+            log.warning("attempt %d failed for %s: %s; retrying in %ds", attempt, url.split("?")[0], exc, wait)
+            time.sleep(wait)
+    raise AssertionError("unreachable")
 
 
 def _get_json(url: str, headers: dict[str, str] | None = None) -> dict:
@@ -94,8 +110,9 @@ def fetch_nvd(start: date, end: date, api_key: str | None = None) -> dict[str, d
     # NVD asks for ~6 s between requests without a key and ~0.6 s with one.
     pause = 0.6 if api_key else 6.0
     out: dict[str, dict] = {}
-    first = True
+    first, failed, windows = True, 0, 0
     for w_start, w_end in _windows(start, end):
+        windows += 1
         index, total = 0, None
         while total is None or index < total:
             if not first:
@@ -109,7 +126,12 @@ def fetch_nvd(start: date, end: date, api_key: str | None = None) -> dict[str, d
                     "startIndex": index,
                 }
             )
-            data = _get_json(f"{NVD_URL}?{query}", headers)
+            try:
+                data = _get_json(f"{NVD_URL}?{query}", headers)
+            except Exception as exc:  # keep what the other windows return
+                log.warning("NVD window %s to %s failed: %s", w_start, w_end, exc)
+                failed += 1
+                break
             total = int(data.get("totalResults", 0))
             items = data.get("vulnerabilities", [])
             for item in items:
@@ -119,7 +141,9 @@ def fetch_nvd(start: date, end: date, api_key: str | None = None) -> dict[str, d
             if not items:
                 break
             index += len(items)
-    log.info("NVD details for %d CVEs", len(out))
+    if failed == windows:
+        raise RuntimeError("every NVD request failed")
+    log.info("NVD details for %d CVEs (%d of %d windows failed)", len(out), failed, windows)
     return out
 
 

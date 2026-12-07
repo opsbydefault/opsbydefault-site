@@ -110,6 +110,30 @@ class FetchTest(unittest.TestCase):
         self.assertTrue(details["CVE-2026-1111"]["exploit_ref"])
         self.assertFalse(details["CVE-2026-2222"]["exploit_ref"])
 
+    def test_fetch_nvd_keeps_windows_that_worked(self):
+        side = [OSError("timeout"), NVD, NVD, NVD]
+        with mock.patch.object(fetch, "_get_json", side_effect=side), mock.patch.object(fetch.time, "sleep"):
+            details = fetch.fetch_nvd(date(2025, 12, 7), TODAY)
+        self.assertIn("CVE-2026-1111", details)
+
+    def test_fetch_nvd_all_windows_fail(self):
+        with mock.patch.object(fetch, "_get_json", side_effect=OSError("down")), mock.patch.object(fetch.time, "sleep"):
+            with self.assertRaises(RuntimeError):
+                fetch.fetch_nvd(date(2025, 12, 7), TODAY)
+
+    def test_get_retries_then_succeeds(self):
+        side = [TimeoutError("slow"), OSError("reset"), b"ok"]
+        with mock.patch.object(fetch, "_get_once", side_effect=side) as once, mock.patch.object(fetch.time, "sleep") as sleep:
+            self.assertEqual(fetch._get("https://a.example"), b"ok")
+        self.assertEqual(once.call_count, 3)
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [10, 30])
+
+    def test_get_gives_up_after_three_attempts(self):
+        with mock.patch.object(fetch, "_get_once", side_effect=TimeoutError("slow")) as once, mock.patch.object(fetch.time, "sleep"):
+            with self.assertRaises(TimeoutError):
+                fetch._get("https://a.example")
+        self.assertEqual(once.call_count, 3)
+
     def test_windows_cover_range_without_gaps(self):
         w = list(fetch._windows(date(2026, 1, 1), date(2026, 1, 10), days=4))
         self.assertEqual(w, [(date(2026, 1, 1), date(2026, 1, 4)), (date(2026, 1, 5), date(2026, 1, 8)), (date(2026, 1, 9), date(2026, 1, 10))])
