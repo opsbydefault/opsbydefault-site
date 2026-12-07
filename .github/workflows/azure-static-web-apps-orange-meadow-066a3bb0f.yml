@@ -8,12 +8,18 @@ on:
     types: [opened, synchronize, reopened, closed]
     branches:
       - main
+  # Rebuild daily so /security/kev/ shows the latest KEV catalog (05:17 UTC).
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
 
 jobs:
   build_and_deploy_job:
-    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.action != 'closed')
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
     runs-on: ubuntu-latest
     name: Build and Deploy Job
+    outputs:
+      kev_snapshot: ${{ steps.kev.outputs.snapshot }}
     permissions:
        id-token: write
        contents: read
@@ -23,6 +29,35 @@ jobs:
           submodules: true
           lfs: false
           persist-credentials: false
+      # Build /security/kev/ from the CISA KEV catalog and the NVD. The job runs
+      # in a container, so it is not tied to GitHub Actions or Azure. If the data
+      # sources are down, the step fails softly and the committed placeholder
+      # page is deployed instead of blocking the whole site.
+      # It also writes the day's history file (JSON Lines) outside the site folder.
+      - name: Build KEV tracker page
+        id: kev
+        continue-on-error: true
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/kev-history"
+          docker build --pull -t kev-tracker tracker
+          docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --user "$(id -u):$(id -g)" \
+            -e NVD_API_KEY -e KEV_SNAPSHOT_DIR=/history \
+            -v "$PWD/security/kev:/out" \
+            -v "$RUNNER_TEMP/kev-history:/history" \
+            kev-tracker
+          echo "snapshot=true" >> "$GITHUB_OUTPUT"
+      # Hand the history file to the kev_history job (main only, not PR previews).
+      - name: Keep KEV history file
+        if: steps.kev.outcome == 'success' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: kev-history
+          path: ${{ runner.temp }}/kev-history/*.jsonl
+          retention-days: 3
+          if-no-files-found: error
       # github-script injects `core`, so no npm install is needed.
       - name: Get Id Token
         uses: actions/github-script@v9
@@ -61,6 +96,57 @@ jobs:
           skip_app_build: true
           github_id_token: ${{ steps.idtoken.outputs.result }}
           ###### End of Repository/Build Configurations ######
+
+  # Commits the day's KEV history file to the "data" branch and deletes files
+  # older than 12 months. A separate job, so only it gets write access, and
+  # only on main (never on pull requests).
+  kev_history:
+    needs: build_and_deploy_job
+    if: github.event_name != 'pull_request' && needs.build_and_deploy_job.outputs.kev_snapshot == 'true'
+    runs-on: ubuntu-latest
+    name: Save KEV history
+    permissions:
+      contents: write
+    concurrency:
+      group: kev-history
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - uses: actions/download-artifact@v8
+        with:
+          name: kev-history
+          path: ${{ runner.temp }}/kev-history
+      - name: Commit to the data branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth=1 origin data; then
+            git checkout -B data FETCH_HEAD
+          else
+            # First run: start an empty branch that shares no history with main.
+            git checkout --orphan data
+            git rm -rf --quiet --ignore-unmatch .
+            printf '%s\n' "# KEV tracker history" "" \
+              "One file per day: history/kev-YYYY-MM-DD.jsonl, one CVE per line." \
+              "Written by the site deploy workflow on main; files older than 12 months are deleted." \
+              "Load into PostgreSQL with tracker/sql/schema.sql on the main branch." > README.md
+          fi
+          mkdir -p history
+          cp "$RUNNER_TEMP"/kev-history/*.jsonl history/
+          cutoff="$(date -u -d '365 days ago' +%F)"
+          for f in history/kev-*.jsonl; do
+            day="$(basename "$f" .jsonl)"; day="${day#kev-}"
+            if [[ "$day" < "$cutoff" ]]; then git rm --quiet "$f"; fi
+          done
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No change in history."
+          else
+            git commit --quiet -m "KEV history $(date -u +%F)"
+            git push origin data
+          fi
 
   close_pull_request_job:
     if: github.event_name == 'pull_request' && github.event.action == 'closed'

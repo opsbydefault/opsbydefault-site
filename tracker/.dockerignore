@@ -1,0 +1,4 @@
+*
+!config.toml
+!kev_tracker/
+kev_tracker/__pycache__

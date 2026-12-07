@@ -4,6 +4,10 @@
     {
       "route": "/iac*",
       "statusCode": 404
+    },
+    {
+      "route": "/tracker*",
+      "statusCode": 404
     }
   ],
   "responseOverrides": {

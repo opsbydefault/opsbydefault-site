@@ -18,12 +18,14 @@ Personal site and working lab of Andi Isufati.
 /                   Hub page
 /privacy/           Data Protection & Privacy  (future: privacy.opsbydefault.com)
 /security/          Information Security       (future: sec.opsbydefault.com)
+/security/kev/      KEV tracker page, rebuilt daily by tracker/ (committed file is a placeholder)
 /ai/                AI Governance              (future: ai.opsbydefault.com)
 /dev/               Development                (future: dev.opsbydefault.com)
 /infra/             IT Infrastructure          (future: infra.opsbydefault.com)
 /assets/            Stylesheet and favicon
 staticwebapp.config.json   Security headers and 404 handling
 iac/                Terraform for Azure and Cloudflare (see iac/README.md)
+tracker/            KEV tracker: dependency-free Python job in a container (see tracker/README.md)
 ```
 
 ## Security headers
