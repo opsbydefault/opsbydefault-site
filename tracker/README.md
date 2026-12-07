@@ -1,14 +1,22 @@
 # KEV tracker
 
-Builds `/security/kev/`: a daily digest of the
+Builds `/security/kev/`: every CVE added to the
 [CISA Known Exploited Vulnerabilities catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)
-with CVSS scores from the [NVD](https://nvd.nist.gov/) and a vendor watchlist.
+in the last year, with filters for severity, age, exploitability and threat intelligence.
+
+| Data | Source (all free and open) |
+| --- | --- |
+| Exploited in the wild, ransomware use, dates | CISA KEV |
+| CVSS severity, publish date, exploit references | [NVD](https://nvd.nist.gov/) |
+| Probability of exploitation in the next 30 days | [FIRST EPSS](https://www.first.org/epss/) |
+| Public exploit code, verified flag | [Exploit-DB](https://www.exploit-db.com/) |
+| Zero-day (approximation) | KEV added within `zero_day_days` of the NVD publish date |
 
 Output, all static files:
 
 | File | What |
 | --- | --- |
-| `index.html` | The page. Plain HTML, no JavaScript, works under the site's strict CSP. |
+| `index.html` | The page. Plain HTML that works without JavaScript; `/assets/kev-filter.js` (self-hosted) adds the filters, so the strict CSP stays. |
 | `kev.json` | The same data, machine-readable. |
 | `feed.xml` | Atom feed of new additions, for any feed reader (alerts without email). |
 
@@ -19,10 +27,11 @@ Output, all static files:
   output can be served by any static host.
 - **No third-party packages.** Only the Python standard library, so there is nothing
   to patch except the base image (pinned by digest, updated by Dependabot).
-- **One NVD request per run.** The NVD `kevStartDate`/`kevEndDate` filter returns
-  scores for every CVE added to KEV in the window at once.
+- **Few requests.** The NVD `kevStartDate`/`kevEndDate` filter returns every CVE
+  added to KEV in a 120-day window at once (about 4 requests for a year), EPSS takes
+  100 CVEs per request, and Exploit-DB is one CSV download.
 - **Fails softly.** If CISA is unreachable, CISA's GitHub mirror is tried. If the
-  NVD is down, the page is built without scores. If everything fails, the deploy
+  NVD, EPSS or Exploit-DB is down, the page is built without that source and says so. If everything fails, the deploy
   keeps the committed placeholder page and the rest of the site still deploys.
 - **Untrusted input.** CVE ids and dates are validated, all text is escaped and
   only `https` links are kept.

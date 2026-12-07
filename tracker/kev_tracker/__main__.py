@@ -7,7 +7,7 @@ Environment variables (all optional):
   NVD_API_KEY      raises the NVD rate limit; the job works without it
   KEV_CONFIG       path to the TOML settings (default: config.toml next to the package)
   KEV_SOURCE_FILE  read the KEV catalog from a local JSON file instead of downloading it
-  KEV_SKIP_NVD     set to 1 to skip CVSS scores (useful offline)
+  KEV_SKIP_ENRICH  set to 1 to skip NVD, EPSS and Exploit-DB (useful offline)
   KEV_TODAY        override today's date (YYYY-MM-DD), for tests
 """
 
@@ -22,12 +22,20 @@ import tomllib
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from .build import build
-from .fetch import fetch_kev, fetch_nvd_scores
+from .build import CVE_RE, build
+from .fetch import fetch_epss, fetch_exploitdb, fetch_kev, fetch_nvd
 from .render import write_all
 
 log = logging.getLogger("kev_tracker")
 DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "config.toml"
+
+
+def _try(name, fn) -> dict:
+    try:
+        return fn()
+    except Exception as exc:
+        log.warning("%s lookup failed, continuing without it: %s", name, exc)
+        return {}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -44,18 +52,21 @@ def main(argv: list[str] | None = None) -> int:
     source = os.environ.get("KEV_SOURCE_FILE")
     raw = json.loads(Path(source).read_text(encoding="utf-8")) if source else fetch_kev()
 
-    scores: dict[str, dict] = {}
-    if os.environ.get("KEV_SKIP_NVD") != "1":
-        days = min(max(int(cfg.get("recent_days", 30)), int(cfg.get("watchlist_days", 90))), 120)
-        try:
-            scores = fetch_nvd_scores(today - timedelta(days=days), today, os.environ.get("NVD_API_KEY") or None)
-        except Exception as exc:  # scores are a bonus; the page is still useful without them
-            log.warning("NVD lookup failed, continuing without CVSS scores: %s", exc)
+    skip = os.environ.get("KEV_SKIP_ENRICH") == "1"
+    key = os.environ.get("NVD_API_KEY") or None
+    window = min(int(cfg.get("window_days", 365)), 365)
+    since = today - timedelta(days=window)
+    cves = [str(v.get("cveID", "")) for v in raw.get("vulnerabilities", []) if str(v.get("dateAdded", "")) >= since.isoformat()]
 
-    report = build(raw, cfg, today, generated, scores)
+    # Each source is optional: if one is down, the page is built without it.
+    nvd = {} if skip else _try("NVD", lambda: fetch_nvd(since, today, key))
+    epss = {} if skip else _try("EPSS", lambda: fetch_epss(sorted(c for c in cves if CVE_RE.match(c))))
+    exploitdb = {} if skip else _try("Exploit-DB", fetch_exploitdb)
+
+    report = build(raw, cfg, today, generated, nvd, epss, exploitdb)
     for path in write_all(report, args.out):
         log.info("wrote %s", path)
-    log.info("%d recent, %d on the watchlist", len(report.recent), len(report.watch))
+    log.info("%d entries in %d days, %d in the last %d days", len(report.entries), window, len(report.recent), report.recent_days)
     return 0
 
 

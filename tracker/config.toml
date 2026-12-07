@@ -1,12 +1,16 @@
 # KEV tracker settings. Read once per run; no secrets belong in this file.
 
-# How many days back the "Latest additions" list goes.
+# How many days of KEV additions the page shows (at most 365).
+window_days = 365
+
+# How many days back the Atom feed and the "last N days" count go.
 recent_days = 30
 
-# How many days back the watchlist goes. NVD allows at most 120 days per KEV query.
-watchlist_days = 90
+# Zero-day approximation: CISA confirmed exploitation within this many days
+# of the CVE being published.
+zero_day_days = 7
 
-# Vendors to highlight. Matched case-insensitively as a substring of the
+# Vendors for the "My watchlist vendors" filter. Matched case-insensitively as a substring of the
 # KEV "vendorProject" field, so "apache" also matches "Apache Software Foundation".
 # Chosen to match the stack this site runs on and what clients commonly run.
 watchlist = [

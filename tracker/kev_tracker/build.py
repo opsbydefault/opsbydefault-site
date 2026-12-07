@@ -1,4 +1,4 @@
-"""Turn the raw KEV catalog into the small, clean data set the site shows.
+"""Turn the raw KEV catalog and the enrichment data into what the site shows.
 
 Everything from outside is treated as untrusted: dates and CVE ids are
 validated, and links are kept only when they are plain https URLs.
@@ -16,6 +16,15 @@ URL_RE = re.compile(r"https://[^\s;,]+")
 # Links in "notes" that point back to the sources we already link to.
 SKIP_HOSTS = {"nvd.nist.gov", "www.cisa.gov", "cisa.gov"}
 
+# Age buckets, by days since CISA added the CVE to KEV: (key, label, max days).
+AGE_BUCKETS = (
+    ("0-30", "0–30 days", 30),
+    ("30-60", "30–60 days", 60),
+    ("60-90", "60–90 days", 90),
+    ("90-365", "90 days–1 year", 365),
+)
+SEVERITIES = ("critical", "high", "medium", "low")
+
 
 @dataclass
 class Entry:
@@ -31,15 +40,28 @@ class Entry:
     cwes: list[str] = field(default_factory=list)
     advisory: str | None = None
     cvss: dict | None = None
+    published: str | None = None
+    epss: dict | None = None
+    exploitdb_ids: list[str] = field(default_factory=list)
+    exploit_ref: bool = False
+    exploit: str = "none"  # "verified", "public" or "none"
+    zero_day: bool = False
+    age: str = ""
     watchlist: bool = False
 
     @property
     def nvd_url(self) -> str:
         return f"https://nvd.nist.gov/vuln/detail/{self.cve}"
 
+    @property
+    def severity(self) -> str:
+        sev = (self.cvss or {}).get("severity", "").lower()
+        return sev if sev in SEVERITIES else "none"
+
     def to_dict(self) -> dict:
         d = asdict(self)
         d["nvd_url"] = self.nvd_url
+        d["severity"] = self.severity
         return d
 
 
@@ -96,6 +118,27 @@ def matches(vendor: str, watchlist: list[str]) -> bool:
     return any(w.casefold() in v for w in watchlist if w.strip())
 
 
+def age_bucket(added: str, today: date) -> str:
+    days = (today - date.fromisoformat(added)).days
+    for key, _label, limit in AGE_BUCKETS:
+        if days <= limit:
+            return key
+    return ""
+
+
+def is_zero_day(published: str | None, added: str, max_days: int) -> bool:
+    """Approximation: CISA confirmed exploitation within `max_days` of the CVE being published.
+
+    There is no official zero-day field anywhere. A CVE that is already being
+    exploited when (or shortly after) it is published was most likely used as
+    a zero-day. This is labelled as approximate on the page.
+    """
+    pub = _date(published) if published else None
+    if pub is None:
+        return False
+    return (date.fromisoformat(added) - pub).days <= max_days
+
+
 @dataclass
 class Report:
     catalog_version: str
@@ -103,38 +146,62 @@ class Report:
     total: int
     generated: str
     today: str
+    window_days: int
     recent_days: int
-    watchlist_days: int
+    zero_day_days: int
     watchlist_vendors: list[str]
+    entries: list[Entry]
     recent: list[Entry]
-    watch: list[Entry]
-    scores_available: bool
+    sources: dict[str, bool]
 
 
-def build(raw: dict, cfg: dict, today: date, generated: str, scores: dict[str, dict] | None) -> Report:
-    entries = parse(raw)
+def build(
+    raw: dict,
+    cfg: dict,
+    today: date,
+    generated: str,
+    nvd: dict[str, dict] | None = None,
+    epss: dict[str, dict] | None = None,
+    exploitdb: dict[str, dict] | None = None,
+) -> Report:
+    nvd, epss, exploitdb = nvd or {}, epss or {}, exploitdb or {}
+    window = min(int(cfg.get("window_days", 365)), 365)
     recent_days = int(cfg.get("recent_days", 30))
-    watch_days = min(int(cfg.get("watchlist_days", 90)), 120)
+    zero_day_days = int(cfg.get("zero_day_days", 7))
     vendors = [str(w) for w in cfg.get("watchlist", [])]
 
+    all_entries = parse(raw)
+    window_from = (today - timedelta(days=window)).isoformat()
     recent_from = (today - timedelta(days=recent_days)).isoformat()
-    watch_from = (today - timedelta(days=watch_days)).isoformat()
+    entries = [e for e in all_entries if e.added >= window_from]
 
     for e in entries:
         e.watchlist = matches(e.vendor, vendors)
-        if scores:
-            e.cvss = scores.get(e.cve)
+        e.age = age_bucket(e.added, today)
+        n = nvd.get(e.cve) or {}
+        e.cvss = n.get("cvss")
+        e.published = n.get("published") or None
+        e.exploit_ref = bool(n.get("exploit_ref"))
+        e.zero_day = is_zero_day(e.published, e.added, zero_day_days)
+        e.epss = epss.get(e.cve)
+        edb = exploitdb.get(e.cve) or {}
+        e.exploitdb_ids = sorted(edb.get("ids", []), key=int)[:5]
+        if edb.get("verified"):
+            e.exploit = "verified"
+        elif e.exploitdb_ids or e.exploit_ref:
+            e.exploit = "public"
 
     return Report(
         catalog_version=_text(raw.get("catalogVersion"), 40),
         catalog_released=_text(raw.get("dateReleased"), 40),
-        total=len(entries),
+        total=len(all_entries),
         generated=generated,
         today=today.isoformat(),
+        window_days=window,
         recent_days=recent_days,
-        watchlist_days=watch_days,
+        zero_day_days=zero_day_days,
         watchlist_vendors=vendors,
+        entries=entries,
         recent=[e for e in entries if e.added >= recent_from],
-        watch=[e for e in entries if e.watchlist and e.added >= watch_from],
-        scores_available=bool(scores),
+        sources={"nvd": bool(nvd), "epss": bool(epss), "exploitdb": bool(exploitdb)},
     )
