@@ -1,0 +1,43 @@
+name: KEV tracker
+
+# Checks the tracker code on every PR that touches it. Publishing happens in
+# the site deploy workflow, which runs the container daily.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tracker/**"
+      - ".github/workflows/tracker.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tracker/**"
+      - ".github/workflows/tracker.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Unit tests (standard library only, no network)
+        working-directory: tracker
+        run: python3 -m unittest -v
+      - name: Build the container
+        run: docker build --pull -t kev-tracker tracker
+      - name: Smoke test the container offline with sample data
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --network none --user "$(id -u):$(id -g)" \
+            -e KEV_SOURCE_FILE=/data/kev_sample.json -e KEV_SKIP_NVD=1 -e KEV_TODAY=2026-12-07 \
+            -v "$PWD/tracker/tests/fixtures:/data:ro" \
+            -v "$RUNNER_TEMP/out:/out" \
+            kev-tracker
+          test -s "$RUNNER_TEMP/out/index.html"
+          test -s "$RUNNER_TEMP/out/kev.json"
+          test -s "$RUNNER_TEMP/out/feed.xml"

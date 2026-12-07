@@ -1,0 +1,32 @@
+# KEV tracker settings. Read once per run; no secrets belong in this file.
+
+# How many days back the "Latest additions" list goes.
+recent_days = 30
+
+# How many days back the watchlist goes. NVD allows at most 120 days per KEV query.
+watchlist_days = 90
+
+# Vendors to highlight. Matched case-insensitively as a substring of the
+# KEV "vendorProject" field, so "apache" also matches "Apache Software Foundation".
+# Chosen to match the stack this site runs on and what clients commonly run.
+watchlist = [
+  "Microsoft",
+  "Linux",
+  "Apache",
+  "GitHub",
+  "GitLab",
+  "Cloudflare",
+  "Docker",
+  "Kubernetes",
+  "HashiCorp",
+  "PostgreSQL",
+  "OpenSSL",
+  "Python",
+  "Cisco",
+  "Fortinet",
+  "Palo Alto Networks",
+  "Ivanti",
+  "Citrix",
+  "VMware",
+  "Broadcom",
+]

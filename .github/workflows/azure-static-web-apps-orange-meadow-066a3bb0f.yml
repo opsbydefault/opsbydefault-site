@@ -8,10 +8,14 @@ on:
     types: [opened, synchronize, reopened, closed]
     branches:
       - main
+  # Rebuild daily so /security/kev/ shows the latest KEV catalog (05:17 UTC).
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
 
 jobs:
   build_and_deploy_job:
-    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.action != 'closed')
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
     runs-on: ubuntu-latest
     name: Build and Deploy Job
     permissions:
@@ -23,6 +27,21 @@ jobs:
           submodules: true
           lfs: false
           persist-credentials: false
+      # Build /security/kev/ from the CISA KEV catalog and the NVD. The job runs
+      # in a container, so it is not tied to GitHub Actions or Azure. If the data
+      # sources are down, the step fails softly and the committed placeholder
+      # page is deployed instead of blocking the whole site.
+      - name: Build KEV tracker page
+        continue-on-error: true
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          docker build --pull -t kev-tracker tracker
+          docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --user "$(id -u):$(id -g)" \
+            -e NVD_API_KEY \
+            -v "$PWD/security/kev:/out" \
+            kev-tracker
       # github-script injects `core`, so no npm install is needed.
       - name: Get Id Token
         uses: actions/github-script@v9

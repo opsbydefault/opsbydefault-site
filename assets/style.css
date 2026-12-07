@@ -243,3 +243,35 @@ h2 {
   line-height: 1.5;
 }
 .article pre code { background: none; padding: 0; font-size: 0.85rem; overflow-wrap: normal; }
+
+/* KEV tracker (/security/kev/) */
+.kev-stats { margin: 1.5rem 0 0.5rem; }
+.kev-note { color: var(--ink-soft); font-size: 0.95rem; }
+.kev-empty { color: var(--ink-soft); font-style: italic; }
+.kev-list { list-style: none; padding: 0; margin: 1rem 0; border-top: 1px solid var(--line); }
+.kev { padding: 0.9rem 0; border-bottom: 1px solid var(--line); }
+.kev-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
+.kev-id { font-family: var(--mono); font-weight: 700; }
+.kev-name { margin: 0.25rem 0 0.1rem; }
+.kev-meta { margin: 0; font-size: 0.9rem; color: var(--ink-soft); }
+.kev details { margin-top: 0.35rem; font-size: 0.95rem; }
+.kev summary { cursor: pointer; color: var(--accent); font-size: 0.9rem; }
+.kev details p { margin: 0.5rem 0; }
+.sev, .flag {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  border-radius: 999px;
+  padding: 0.05rem 0.55rem;
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.sev-critical { background: #7f1d1d; border-color: #7f1d1d; color: #fff; }
+.sev-high { background: #c2410c; border-color: #c2410c; color: #fff; }
+.sev-medium { background: #a16207; border-color: #a16207; color: #fff; }
+.sev-low { background: var(--accent-soft); color: var(--accent); }
+.flag { border-color: #b91c1c; color: #b91c1c; }
+.flag-watch { border-color: var(--accent); color: var(--accent); }
+@media (prefers-color-scheme: dark) {
+  .flag:not(.flag-watch) { border-color: #f87171; color: #f87171; }
+}

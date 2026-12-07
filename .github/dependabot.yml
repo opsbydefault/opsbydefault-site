@@ -8,3 +8,7 @@ updates:
     directory: /iac/terraform
     schedule:
       interval: weekly
+  - package-ecosystem: docker
+    directory: /tracker
+    schedule:
+      interval: weekly
